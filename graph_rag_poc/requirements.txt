@@ -1,0 +1,22 @@
+# Recommended: Python 3.10, 3.11, or 3.12. Python 3.14 may require build tools (Rust/Visual Studio).
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+python-dotenv==1.0.1
+pydantic==2.9.2
+
+streamlit==1.40.0
+requests==2.32.3
+
+# PDF parsing: pdfminer.six (pure Python, no C compiler needed on Windows)
+# If you prefer PyMuPDF, use Python 3.10–3.12 and install: pip install pymupdf
+pdfminer.six>=20221105
+
+azure-search-documents==11.6.0
+openai==1.52.2
+
+neo4j>=5.26.0
+
+azure-core==1.30.2
+
+httpx==0.27.2
+
