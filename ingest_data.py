@@ -7,29 +7,27 @@ Usage (from qcar_rag directory, with venv activated):
     python ingest_data.py --skip-graph   # Skip Neo4j when not running
     DRY_RUN=True python ingest_data.py  # Skip Azure indexing, only build graph
 """
-
+#Import necessary libraries
 import argparse
 import json
 import os
 import sys
 from pathlib import Path
-
 # Load .env BEFORE any other imports that use env vars
 from dotenv import load_dotenv
 load_dotenv()
-
 # Ensure project root is in path
 PROJECT_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT_ROOT))
-
 from backend.ingestion.parser import parse_txt, parse_txt_directory
 from backend.ingestion.chunker import chunk_parsed_regulation
 from backend.ingestion.graph_builder import build_graph_from_parsed
 from backend.ingestion.vector_indexer import index_chunks
 
+#DATA_DIR: Is the directory where the TXT files are stored
 DATA_DIR = PROJECT_ROOT / "data"
 
-
+# ingest_txt is used to ingest the TXT file
 def ingest_txt(
     txt_path: Path,
     skip_graph: bool = False,
@@ -93,7 +91,7 @@ def ingest_txt(
 
     return {"regulation_id": regulation_id, "chunks_count": len(chunks)}
 
-
+# main is used to ingest the TXT files
 def main():
     parser = argparse.ArgumentParser(description="Ingest TXT files from data/ folder")
     parser.add_argument("--skip-graph", action="store_true", help="Skip Neo4j when not running")

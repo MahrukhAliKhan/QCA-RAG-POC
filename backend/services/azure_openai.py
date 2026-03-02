@@ -1,12 +1,11 @@
 """Azure OpenAI service for embeddings and chat completion."""
 
+#Import necessary libraries
 from typing import Any
-
 from openai import AzureOpenAI
-
 from backend.config import get_settings
 
-
+#get_azure_openai_client is used to get the Azure OpenAI client
 def get_azure_openai_client() -> AzureOpenAI:
     """Get configured Azure OpenAI client."""
     settings = get_settings()
@@ -18,7 +17,7 @@ def get_azure_openai_client() -> AzureOpenAI:
         azure_endpoint=endpoint,
     )
 
-
+#get_embeddings is used to get the embeddings
 async def get_embeddings(texts: list[str]) -> list[list[float]]:
     """Generate embeddings using Azure OpenAI text-embedding-3-large."""
     if not texts:
@@ -31,7 +30,7 @@ async def get_embeddings(texts: list[str]) -> list[list[float]]:
     )
     return [item.embedding for item in response.data]
 
-
+#get_embeddings_sync is used to get the embeddings synchronously
 def get_embeddings_sync(texts: list[str]) -> list[list[float]]:
     """Synchronous embedding generation."""
     if not texts:
@@ -44,7 +43,7 @@ def get_embeddings_sync(texts: list[str]) -> list[list[float]]:
     )
     return [item.embedding for item in response.data]
 
-
+#generate_response is used to generate the response
 async def generate_response(
     system_prompt: str,
     user_message: str,
@@ -71,7 +70,7 @@ async def generate_response(
     )
     return response.choices[0].message.content or ""
 
-
+#generate_response_sync is used to generate the response synchronously
 def generate_response_sync(
     system_prompt: str,
     user_message: str,

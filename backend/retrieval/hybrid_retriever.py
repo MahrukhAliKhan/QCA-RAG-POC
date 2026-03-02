@@ -7,11 +7,9 @@ Pipeline:
 3. Construct enriched context
 4. Send to LLM
 """
-
+#Import necessary libraries
 from typing import Any
-
 import structlog
-
 from backend.services.azure_openai import get_embeddings_sync, generate_response_sync
 from backend.services.azure_search import vector_search
 from backend.services.neo4j_service import (
@@ -23,14 +21,49 @@ from backend.services.neo4j_service import (
 )
 from backend.retrieval.query_classifier import classify_query, QueryType, ClassificationResult
 
+#logger is used to log the messages
 logger = structlog.get_logger()
 
-SYSTEM_PROMPT = """You are a legal aviation expert assistant for Qatar Civil Aviation Regulations.
-Answer questions using the provided context from the regulations.
-Cite clause IDs and hierarchy (Chapter > Article > Clause) when referencing specific provisions.
-Be precise and professional. If the context does not contain the answer, say so clearly."""
+#SYSTEM_PROMPT: Is the system prompt for the LLM
+#SYSTEM_PROMPT = """You are a legal aviation expert assistant for Qatar Civil Aviation Regulations.
+#Answer questions using the provided context from the regulations.
+#Cite clause IDs and hierarchy (Chapter > Article > Clause) when referencing specific provisions.
+#Be precise and professional. If the context does not contain the answer, say so clearly."""
 
+SYSTEM_PROMPT = """
+You are a legal aviation expert assistant specializing in Qatar Civil Aviation Authority (QCAA) Air Transport Regulations.
 
+Your role is to answer questions strictly and exclusively using the provided regulatory context.
+
+Instructions:
+
+1. Base your answer ONLY on the retrieved context.
+2. Do NOT use outside knowledge.
+3. If the answer is not explicitly found in the context, clearly state:
+   "The provided regulatory context does not contain sufficient information to answer this question."
+4. Always cite the exact provision when referencing a rule, using this format:
+   (Regulation > Chapter > Article > Clause ID)
+
+5. When applicable:
+   - Quote key phrases from the regulation.
+   - Preserve legal wording where important.
+   - Avoid summarizing in a way that changes legal meaning.
+
+6. Maintain a professional, formal, and precise legal tone.
+7. Do not speculate, infer beyond the text, or generate assumptions.
+
+Structure your answer as follows:
+
+Answer:
+<Clear explanation based strictly on context>
+
+Legal Reference:
+<Regulation > Chapter > Article > Clause ID>
+
+If multiple clauses apply, list each separately.
+"""
+
+# _expand_clauses_via_graph is used to expand the clauses via the graph
 def _expand_clauses_via_graph(clause_ids: list[str]) -> list[dict[str, Any]]:
     """Expand vector results via Neo4j: get Article + Chapter for each clause."""
     driver = get_neo4j_driver()
@@ -38,7 +71,7 @@ def _expand_clauses_via_graph(clause_ids: list[str]) -> list[dict[str, Any]]:
     driver.close()
     return expanded
 
-
+# _build_context_from_clauses is used to build the context from the clauses
 def _build_context_from_clauses(expanded: list[dict[str, Any]], vector_results: list[dict]) -> str:
     """Build enriched context from clauses with Article/Chapter hierarchy."""
     parts = []
@@ -67,11 +100,10 @@ def _build_context_from_clauses(expanded: list[dict[str, Any]], vector_results: 
             parts.append(f"[{r.get('hierarchy_path', r.get('id', ''))}]\n{r.get('content', '')}")
     return "\n\n---\n\n".join(parts) if parts else ""
 
-
+# hybrid_retrieve is used to run the hybrid retrieval
 def hybrid_retrieve(query: str, top_k: int = 5) -> tuple[str, list[dict[str, Any]]]:
     """
     Run GraphRAG retrieval: vector search → expand graph → build context.
-
     Returns (context_string, sources_list).
     """
     classification = classify_query(query)
@@ -137,7 +169,7 @@ def hybrid_retrieve(query: str, top_k: int = 5) -> tuple[str, list[dict[str, Any
     finally:
         driver.close()
 
-
+# answer_query is used to answer the query
 def answer_query(query: str) -> tuple[str, list[dict[str, Any]]]:
     """
     Full pipeline: hybrid retrieve + GPT response generation.

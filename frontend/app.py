@@ -202,6 +202,7 @@ def build_pyvis_network(neighborhood: dict) -> str:
 
     rule = neighborhood.get("rule")
     chapter = neighborhood.get("chapter")
+    article = neighborhood.get("article")
     siblings = neighborhood.get("siblings", [])
     refs = neighborhood.get("references", [])
     defs = neighborhood.get("definitions", [])
@@ -209,16 +210,27 @@ def build_pyvis_network(neighborhood: dict) -> str:
     if rule:
         rid = rule.get("rule_id", "rule")
         add_node(rid, rid, rule.get("text", "")[:300], "#c9a227")
-        cid = None
-        if chapter:
+        # Clause schema: Chapter -> Article -> Clause
+        if article:
+            aid = article.get("article_id", "article")
+            add_node(aid, str(aid)[:20], article.get("title", ""), "#2d5a87")
+            net.add_edge(aid, rid, title="HAS_CLAUSE")
+            if chapter:
+                cid = chapter.get("chapter_id", chapter.get("chapter_number", "chapter"))
+                add_node(cid, str(cid)[:20], chapter.get("title", ""), "#3d6a97")
+                net.add_edge(cid, aid, title="HAS_ARTICLE")
+        elif chapter:
             cid = chapter.get("chapter_id", chapter.get("chapter_number", "chapter"))
             add_node(cid, str(cid)[:20], chapter.get("title", ""), "#2d5a87")
             net.add_edge(rid, cid, title="BELONGS_TO")
+        cid = (chapter or {}).get("chapter_id") or (chapter or {}).get("chapter_number", "chapter") if chapter else None
+        aid = (article or {}).get("article_id") if article else None
         for s in siblings:
             sid = s.get("rule_id")
             if sid:
                 add_node(sid, sid, s.get("text", "")[:300], "#3d7ab5")
-                net.add_edge(cid if cid else rid, sid, title="SIBLING")
+                parent = aid if aid else (cid if cid else rid)
+                net.add_edge(parent, sid, title="SIBLING")
         for ref in refs:
             ref_id = ref.get("rule_id")
             if ref_id:
@@ -269,7 +281,7 @@ with st.sidebar:
 
 # Main area
 st.title("Qatar Civil Aviation Regulation AI Assistant")
-st.markdown("Ask questions about aviation regulations. Cite rule IDs (e.g., RA.3201) for precise lookups.")
+st.markdown("Ask questions about aviation regulations. Use clause IDs (e.g., Art0_1_2) for graph visualization.")
 
 # Chat
 for msg in st.session_state.messages:
@@ -325,7 +337,7 @@ st.markdown("---")
 st.markdown("### 🕸️ Rule Relationship Graph")
 if st.session_state.get("selected_rule") and "rule_viz" not in st.session_state:
     st.session_state.rule_viz = st.session_state.selected_rule
-rule_input = st.text_input("Enter rule ID (e.g., RA.3201) to visualize", key="rule_viz")
+rule_input = st.text_input("Enter clause/rule ID (e.g., Art0_1_2) to visualize", key="rule_viz")
 rule_to_show = (rule_input or st.session_state.get("selected_rule") or "").strip()
 show_graph_clicked = st.button("Show Graph")
 if rule_to_show and (show_graph_clicked or st.session_state.get("auto_show_graph")):

@@ -6,19 +6,19 @@ Query Classifier for routing to appropriate retrieval strategy.
 - "list rules under" → Graph traversal
 - General topic → Hybrid retrieval
 """
-
+#Import necessary libraries
 import re
 from enum import Enum
 from typing import NamedTuple
 
-
+#QueryType is used to classify the query
 class QueryType(str, Enum):
     RULE_SPECIFIC = "rule_specific"
     DEFINITION = "definition"
     LIST_RULES = "list_rules"
     GENERAL = "general"
 
-
+#ClassificationResult is used to store the classification result
 class ClassificationResult(NamedTuple):
     query_type: QueryType
     rule_id: str | None
@@ -37,11 +37,10 @@ LIST_RULES_PATTERNS = [
     re.compile(r"what\s+rules?\s+(?:are\s+)?(?:under|in)\s+(.+?)(?:\?|$)", re.IGNORECASE),
 ]
 
-
+#Classify Query function: Classifies the query and extracts relevant identifiers.
 def classify_query(query: str) -> ClassificationResult:
     """
     Classify user query and extract relevant identifiers.
-
     Returns QueryType and any extracted IDs (rule_id, definition_term, chapter/section).
     """
     query = query.strip()

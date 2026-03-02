@@ -1,30 +1,27 @@
 """
 Neo4j Graph Builder for Qatar Civil Aviation Regulations.
-
 Schema:
   Nodes: Regulation, Chapter, Article, Clause, Definition, Appendix, Annex
   Relationships: HAS_CHAPTER, HAS_ARTICLE, HAS_CLAUSE, DEFINES, HAS_APPENDIX, HAS_ANNEX, REFERENCES
 
 Clause is the primary retrieval unit.
 """
-
+#Import necessary libraries
 from typing import Any
-
 from neo4j import GraphDatabase
-
 import structlog
-
 from backend.config import get_settings
 
+#logger is used to log the messages
 logger = structlog.get_logger()
 
-
+# get_driver is used to get the Neo4j driver
 def get_driver():
     """Get Neo4j driver."""
     from backend.services.neo4j_service import get_neo4j_driver
     return get_neo4j_driver()
 
-
+# _merge_node is used to merge the node
 def _merge_node(
     tx,
     label: str,
@@ -46,7 +43,7 @@ def _merge_node(
         query = f"MERGE (n:{label} {{{id_field}: {param_ref}}})"
     tx.run(query, params)
 
-
+# _merge_rel is used to merge the relationship
 def _merge_rel(tx, from_label: str, from_id_field: str, from_id: str,
                to_label: str, to_id_field: str, to_id: str, rel_type: str) -> None:
     """Create relationship between nodes."""
@@ -57,7 +54,7 @@ def _merge_rel(tx, from_label: str, from_id_field: str, from_id: str,
     """
     tx.run(query, {"from_id": from_id, "to_id": to_id})
 
-
+# build_graph_from_parsed is used to build the graph from the parsed TXT structure
 def build_graph_from_parsed(parsed: dict[str, Any], regulation_id: str | None = None) -> None:
     """
     Build Neo4j graph from parsed TXT structure.
@@ -206,7 +203,7 @@ def build_graph_from_parsed(parsed: dict[str, Any], regulation_id: str | None = 
     print(f"Appendices:  {stats['appendices']}")
     print("------------------------\n")
 
-
+# build_graph_from_chunks is used to build the graph from the chunks
 def build_graph_from_chunks(chunks: list[dict[str, Any]], regulation_id: str = "QCAR") -> None:
     """
     Legacy: Build from chunks (for backward compatibility).

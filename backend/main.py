@@ -6,22 +6,23 @@ Endpoints:
 - POST /query - Classify, hybrid retrieve, return answer + sources
 - GET /graph/{rule_id} - Return graph neighborhood for visualization
 """
-
+# Import necessary libraries
 import json
+import tempfile
 from pathlib import Path
-
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-
+# Import necessary modules from backend
 from backend.ingestion.parser import parse_txt
 from backend.ingestion.chunker import chunk_parsed_regulation
 from backend.ingestion.graph_builder import build_graph_from_chunks
 from backend.ingestion.vector_indexer import index_chunks
 from backend.retrieval.hybrid_retriever import answer_query, hybrid_retrieve
-from backend.services.neo4j_service import get_neo4j_driver, get_graph_stats, get_graph_neighborhood
+from backend.services.neo4j_service import get_neo4j_driver, get_graph_stats, get_graph_neighborhood, get_clause_graph_neighborhood
 from backend.config import get_settings
 
+# Create FastAPI app instance
 app = FastAPI(
     title="QCAR RAG API",
     description="Qatar Civil Aviation Regulation Hybrid Graph RAG API",
@@ -36,27 +37,27 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
+# Define Pydantic model for query request
 class QueryRequest(BaseModel):
     question: str
 
-
+# Define Pydantic model for query response
 class QueryResponse(BaseModel):
     answer: str
     sources: list[dict]
 
-
+# Define Pydantic model for ingest response
 class IngestResponse(BaseModel):
     status: str
     message: str
     chunks_count: int
     regulation_id: str
 
-
+# Define Pydantic model for graph stats response
 class GraphStatsResponse(BaseModel):
     node_counts: dict[str, int]
 
-
+# Define ingest endpoint: Upload PDF, parse hierarchical structure, chunk by legal boundary, store in Neo4j graph, generate embeddings, store in Azure AI Search.
 @app.post("/ingest", response_model=IngestResponse)
 async def ingest_pdf(file: UploadFile = File(...)):
     """
@@ -67,7 +68,6 @@ async def ingest_pdf(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="PDF file required")
 
     # Save temporarily (cross-platform)
-    import tempfile
     temp_dir = Path(tempfile.gettempdir())
     temp_path = temp_dir / (file.filename or "upload.pdf")
     temp_path.parent.mkdir(parents=True, exist_ok=True)
@@ -107,7 +107,7 @@ async def ingest_pdf(file: UploadFile = File(...)):
         if temp_path.exists():
             temp_path.unlink(missing_ok=True)
 
-
+# Define query endpoint: Classify query, run hybrid retrieval (vector + graph), generate answer.
 @app.post("/query", response_model=QueryResponse)
 async def query(request: QueryRequest):
     """
@@ -119,7 +119,7 @@ async def query(request: QueryRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-
+# Define get graph endpoint: Return graph neighborhood for a rule: parent chapter, siblings, references. Used for Pyvis/NetworkX visualization in frontend.
 @app.get("/graph/{rule_id}")
 async def get_graph(rule_id: str):
     """
@@ -128,14 +128,18 @@ async def get_graph(rule_id: str):
     """
     driver = get_neo4j_driver()
     try:
-        neighborhood = get_graph_neighborhood(driver, rule_id)
-        return neighborhood
+        # Try clause-based schema first (Art0_1_2, Ch2_2_1, etc.)
+        neighborhood = get_clause_graph_neighborhood(driver, rule_id)
+        if neighborhood.get("rule") is not None:
+            return neighborhood
+        # Fall back to legacy Rule-based schema
+        return get_graph_neighborhood(driver, rule_id)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         driver.close()
 
-
+# Define get graph stats endpoint: Return node counts by type for sidebar display.
 @app.get("/graph/stats", response_model=GraphStatsResponse)
 async def graph_stats():
     """Return node counts by type for sidebar display."""
@@ -148,7 +152,7 @@ async def graph_stats():
     finally:
         driver.close()
 
-
+# Define health check endpoint: Return status OK.
 @app.get("/health")
 async def health():
     """Health check."""

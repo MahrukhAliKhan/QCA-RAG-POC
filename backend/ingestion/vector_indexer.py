@@ -1,10 +1,8 @@
 """Vector indexer - generates embeddings and uploads to Azure AI Search."""
-
+#Import necessary libraries
 import os
 from typing import Any
-
 import structlog
-
 from backend.config import get_settings
 from backend.services.azure_openai import get_embeddings_sync
 from backend.services.azure_search import (
@@ -13,11 +11,13 @@ from backend.services.azure_search import (
     validate_azure_search_config,
 )
 
+#logger is used to log the messages
 logger = structlog.get_logger()
 
+#BATCH_SIZE: Is the number of chunks to embed at a time
 BATCH_SIZE = 10
 
-
+#Index Chunks function: Generates embeddings and uploads to Azure AI Search.
 def index_chunks(
     chunks: list[dict[str, Any]],
     create_index: bool = True,

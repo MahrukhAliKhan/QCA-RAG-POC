@@ -1,10 +1,11 @@
 """Application configuration loaded from environment variables."""
+# Import necessary libraries
+from pydantic import AliasChoices, Field # AliasChoices is used to create aliases for environment variables
+from pydantic_settings import BaseSettings # BaseSettings is used to create a base settings class
+from functools import lru_cache #lru_cache is used to cache the settings instance
 
-from pydantic import AliasChoices, Field
-from pydantic_settings import BaseSettings
-from functools import lru_cache
 
-
+#Setting class is used to load the settings from the environment variables
 class Settings(BaseSettings):
     """Application settings from environment."""
 

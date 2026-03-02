@@ -5,13 +5,13 @@ Line-by-line structured detection (no fragile full-document regex).
 Builds: Regulation → Chapter → Article → Clause
 Source: Azure Document Intelligence extracted .txt files in /data
 """
-
+#Import necessary libraries
 import re
 from pathlib import Path
 from typing import Any
-
 import structlog
 
+#logger is used to log the messages
 logger = structlog.get_logger()
 
 # Line-by-line detection patterns
@@ -26,11 +26,9 @@ DEFINITION_PATTERN = re.compile(r"^[\"']?([A-Za-z][A-Za-z0-9\s\-/]+)[\"']?\s+mea
 ANNEX_PATTERN = re.compile(r"^Annex\s+([A-Z0-9]+)\s*[:\.]?\s*(.*)$", re.IGNORECASE)
 APPENDIX_PATTERN = re.compile(r"^Appendix\s+([A-Z0-9]+)\s*[:\.]?\s*(.*)$", re.IGNORECASE)
 REGULATION_TITLE = re.compile(r"(QCAR|Qatar\s+Civil\s+Aviation|Civil\s+Aviation\s+Authority)", re.IGNORECASE)
-
-
 PAGE_NUMBER_LINE = re.compile(r"^(\d+)(?:\s+of\s+\d+)?\s*$")  # "3" or "3 of 26"
 
-
+# _is_chapter_line is used to detect the chapter line
 def _is_chapter_line(
     line: str, next_line: str | None = None, line_after: str | None = None
 ) -> tuple[bool, str | None, str | None]:
@@ -67,7 +65,7 @@ def _is_chapter_line(
             return True, stripped, next_stripped
     return False, None, None
 
-
+# _is_article_line is used to detect the article line
 def _is_article_line(line: str) -> tuple[bool, str | None, str | None]:
     """Detect Article (1), Article (2). Returns (is_article, num, title)."""
     match = ARTICLE_PATTERN.match(line.strip())
@@ -76,6 +74,7 @@ def _is_article_line(line: str) -> tuple[bool, str | None, str | None]:
     return False, None, None
 
 
+# _is_clause_line is used to detect the clause line
 def _is_clause_line(line: str, next_line: str | None = None) -> tuple[bool, str | None, str | None, bool]:
     """
     Detect clause numbering: 1.1, 1.2, (a), (b), 1. Text, a. Text.
@@ -115,6 +114,7 @@ def _is_clause_line(line: str, next_line: str | None = None) -> tuple[bool, str 
     return False, None, None, False
 
 
+# _is_definition_line is used to detect the definition line
 def _is_definition_line(line: str) -> tuple[bool, str | None]:
     """Detect definition: "term" means ..."""
     match = DEFINITION_PATTERN.match(line.strip())
@@ -124,7 +124,7 @@ def _is_definition_line(line: str) -> tuple[bool, str | None]:
             return True, term
     return False, None
 
-
+# parse_txt is used to parse the txt file
 def parse_txt(txt_path: str | Path) -> dict[str, Any]:
     """
     Parse TXT file with line-by-line structured detection.
@@ -326,7 +326,7 @@ def parse_txt(txt_path: str | Path) -> dict[str, Any]:
 
     return result
 
-
+# parse_txt_directory is used to parse the txt files in the directory
 def parse_txt_directory(data_dir: Path) -> dict[str, Any]:
     """Parse all TXT files in directory and merge into single regulation structure."""
     txt_files = sorted(data_dir.glob("*.txt"))

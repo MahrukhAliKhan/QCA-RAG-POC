@@ -1,12 +1,10 @@
 """Neo4j graph database service for regulation structure and relationships."""
-
+#Import necessary libraries
 from typing import Any
-
 from neo4j import GraphDatabase
-
 from backend.config import get_settings
 
-
+#get_neo4j_driver is used to get the Neo4j driver
 def get_neo4j_driver():
     """Get Neo4j driver instance."""
     settings = get_settings()
@@ -19,7 +17,7 @@ def get_neo4j_driver():
         auth=(settings.neo4j_user, settings.neo4j_password),
     )
 
-
+# _node_to_dict is used to convert the Neo4j node to a dictionary
 def _node_to_dict(node) -> dict | None:
     """Convert Neo4j Node to dict of properties."""
     if node is None:
@@ -29,7 +27,7 @@ def _node_to_dict(node) -> dict | None:
     except Exception:
         return {k: node[k] for k in node.keys()} if hasattr(node, "keys") else {}
 
-
+# run_query is used to execute the Cypher query and return the results
 def run_query(driver, query: str, parameters: dict | None = None) -> list[dict[str, Any]]:
     """Execute Cypher query and return results."""
     params = parameters or {}
@@ -37,7 +35,7 @@ def run_query(driver, query: str, parameters: dict | None = None) -> list[dict[s
         result = session.run(query, params)
         return [dict(record) for record in result]
 
-
+# get_graph_stats is used to get the graph statistics
 def get_graph_stats(driver) -> dict[str, Any]:
     """Get node counts by type."""
     query = """
@@ -88,7 +86,7 @@ def get_article_and_chapter_for_clause(driver, clause_id: str) -> dict[str, Any]
         "chapter_title": r.get("chapter_title"),
     }
 
-
+# get_clauses_by_ids is used to get the clauses by their IDs
 def get_clauses_by_ids(driver, clause_ids: list[str]) -> list[dict[str, Any]]:
     """Get multiple clauses with their Article/Chapter context."""
     results = []
@@ -100,7 +98,7 @@ def get_clauses_by_ids(driver, clause_ids: list[str]) -> list[dict[str, Any]]:
 
 
 # --- Legacy (Rule-based) ---
-
+# get_rule_by_id is used to get the rule by its ID
 def get_rule_by_id(driver, rule_id: str) -> dict | None:
     """Get rule node by ID (legacy)."""
     query = """
@@ -110,7 +108,7 @@ def get_rule_by_id(driver, rule_id: str) -> dict | None:
     rows = run_query(driver, query, {"rule_id": rule_id})
     return rows[0] if rows else None
 
-
+# get_graph_neighborhood is used to get the graph neighborhood for a rule
 def get_graph_neighborhood(driver, rule_id: str, depth: int = 2) -> dict[str, Any]:
     """
     Get graph neighborhood for a rule (legacy).
@@ -145,7 +143,7 @@ def get_graph_neighborhood(driver, rule_id: str, depth: int = 2) -> dict[str, An
         "definitions": [_node_to_dict(d) for d in defs],
     }
 
-
+# get_rules_under_chapter is used to get the rules under a chapter
 def get_rules_under_chapter(driver, chapter_id: str) -> list[dict]:
     """Get all rules under a chapter (legacy)."""
     query = """
@@ -158,6 +156,53 @@ def get_rules_under_chapter(driver, chapter_id: str) -> list[dict]:
     return run_query(driver, query, {"chapter_id": chapter_id})
 
 
+def get_clause_graph_neighborhood(driver, clause_id: str) -> dict[str, Any]:
+    """
+    Get graph neighborhood for a clause: Article, Chapter, sibling clauses.
+    Returns a structure compatible with build_pyvis_network (rule/chapter/siblings).
+    """
+    query = """
+    MATCH (c:Clause {clause_id: $clause_id})<-[:HAS_CLAUSE]-(a:Article)
+    OPTIONAL MATCH (a)<-[:HAS_ARTICLE]-(ch:Chapter)
+    OPTIONAL MATCH (a)-[:HAS_CLAUSE]->(sib:Clause)
+    WHERE sib.clause_id <> $clause_id
+    WITH c, a, ch, collect(DISTINCT sib) AS siblings
+    RETURN c, a, ch, siblings
+    """
+    rows = run_query(driver, query, {"clause_id": clause_id})
+    if not rows:
+        return {"rule": None, "chapter": None, "article": None, "siblings": [], "references": [], "definitions": []}
+
+    row = rows[0]
+    c = row.get("c")
+    a = row.get("a")
+    ch = row.get("ch")
+    siblings = [s for s in (row.get("siblings") or []) if s]
+
+    def clause_to_rule_dict(node):
+        if node is None:
+            return None
+        return {
+            "rule_id": node.get("clause_id", ""),
+            "title": node.get("title", ""),
+            "text": node.get("text", ""),
+        }
+
+    ch_dict = None
+    if ch:
+        ch_dict = {"chapter_id": ch.get("chapter_id", ""), "chapter_number": ch.get("chapter_number", ""), "title": ch.get("title", "")}
+
+    return {
+        "rule": clause_to_rule_dict(c),
+        "chapter": ch_dict,
+        "article": _node_to_dict(a) if a else None,
+        "siblings": [clause_to_rule_dict(s) for s in siblings],
+        "references": [],
+        "definitions": [],
+    }
+
+
+# get_clauses_under_chapter is used to get the clauses under a chapter
 def get_clauses_under_chapter(driver, chapter_id: str) -> list[dict]:
     """Get all clauses under a chapter (new schema)."""
     query = """
@@ -168,7 +213,7 @@ def get_clauses_under_chapter(driver, chapter_id: str) -> list[dict]:
     """
     return run_query(driver, query, {"chapter_id": chapter_id})
 
-
+# get_definition is used to get the definition by its term
 def get_definition(driver, term: str) -> dict | None:
     """Get definition by term."""
     query = """
@@ -178,7 +223,7 @@ def get_definition(driver, term: str) -> dict | None:
     rows = run_query(driver, query, {"term": term})
     return rows[0] if rows else None
 
-
+# clear_graph is used to clear the graph
 def clear_graph(driver) -> None:
     """Clear all nodes and relationships (for re-ingestion)."""
     run_query(driver, "MATCH (n) DETACH DELETE n")

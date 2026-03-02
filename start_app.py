@@ -11,7 +11,7 @@ Usage (from qcar_rag directory, with venv activated):
 Optional: run ingestion first, then start app:
     python ingest_data.py && python start_app.py
 """
-
+#Import necessary libraries
 import os
 import subprocess
 import sys
@@ -25,11 +25,12 @@ except ImportError:
     subprocess.check_call([sys.executable, "-m", "pip", "install", "httpx", "-q"])
     import httpx
 
+#PROJECT_ROOT: Is the root directory of the project
 PROJECT_ROOT = Path(__file__).resolve().parent
 BACKEND_PORT = 8000
 API_BASE = f"http://localhost:{BACKEND_PORT}"
 
-
+# wait_for_backend is used to wait for the backend to be ready
 def wait_for_backend(timeout: float = 60.0, interval: float = 1.0) -> bool:
     """Poll /health until backend responds or timeout."""
     start = time.monotonic()
@@ -43,7 +44,7 @@ def wait_for_backend(timeout: float = 60.0, interval: float = 1.0) -> bool:
         time.sleep(interval)
     return False
 
-
+# main is used to start the application
 def main():
     os.chdir(PROJECT_ROOT)
     sys.path.insert(0, str(PROJECT_ROOT))

@@ -1,8 +1,7 @@
 """Azure AI Search service for vector search and metadata filtering."""
-
+#Import necessary libraries
 import re
 from typing import Any
-
 from azure.core.credentials import AzureKeyCredential
 from azure.core.exceptions import HttpResponseError
 from azure.search.documents import SearchClient
@@ -20,7 +19,7 @@ from azure.search.documents.indexes.models import (
 
 from backend.config import get_settings
 
-
+#get_search_index_client is used to get the Azure Search index client
 def get_search_index_client() -> SearchIndexClient:
     """Get Azure Search index client."""
     settings = get_settings()
@@ -29,7 +28,7 @@ def get_search_index_client() -> SearchIndexClient:
         credential=AzureKeyCredential(settings.azure_search_key),
     )
 
-
+#get_search_client is used to get the Azure Search document client
 def get_search_client() -> SearchClient:
     """Get Azure Search document client."""
     settings = get_settings()
@@ -39,7 +38,7 @@ def get_search_client() -> SearchClient:
         credential=AzureKeyCredential(settings.azure_search_key),
     )
 
-
+#validate_azure_search_config: Validate the Azure Search configuration before indexing.
 def validate_azure_search_config() -> tuple[bool, list[str]]:
     """
     Validate Azure Search config before indexing.
@@ -66,12 +65,12 @@ def validate_azure_search_config() -> tuple[bool, list[str]]:
 
     return len(errors) == 0, errors
 
-
+#get_embedding_dimension is used to get the embedding dimension
 def get_embedding_dimension() -> int:
     """text-embedding-3-large produces 3072-dimensional vectors."""
     return 3072
 
-
+#delete_index is used to delete the Azure Search index
 def delete_index(index_name: str | None = None) -> None:
     """Delete Azure AI Search index (use when algorithm/schema must change)."""
     settings = get_settings()
@@ -86,10 +85,10 @@ def delete_index(index_name: str | None = None) -> None:
         else:
             raise
 
-
+#create_vector_index is used to create the Azure Search vector index
 def create_vector_index(index_name: str | None = None, recreate: bool = False) -> None:
     """Create Azure AI Search vector index with required schema.
-    Set recreate=True to delete existing index first (fixes 'Algorithm name cannot be updated').
+    Set recreate=True to delete existing index first
     """
     settings = get_settings()
     name = index_name or settings.azure_search_index_name
@@ -185,7 +184,7 @@ def create_vector_index(index_name: str | None = None, recreate: bool = False) -
             )
         raise
 
-
+#upload_documents is used to upload the documents to the Azure Search index
 def upload_documents(documents: list[dict[str, Any]]) -> None:
     """Upload documents to Azure AI Search."""
     client = get_search_client()
@@ -218,7 +217,7 @@ def upload_documents(documents: list[dict[str, Any]]) -> None:
                 )
             raise
 
-
+#vector_search is used to perform the vector similarity search
 def vector_search(
     query_embedding: list[float],
     top_k: int = 5,
